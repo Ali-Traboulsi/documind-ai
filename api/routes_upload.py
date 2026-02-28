@@ -1,10 +1,11 @@
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from services.storage_service import process_file_upload
 from services.agent_service import generate_source_guide
+from models.response_models import UploadResponse, UploadDetails
 
 router = APIRouter()
 
-@router.post("/upload")
+@router.post("/upload", response_model=UploadResponse)
 async def upload_document(file: UploadFile = File(...)):
     # 1. Simple validation
     if not file.filename.endswith(".pdf"):

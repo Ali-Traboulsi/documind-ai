@@ -1,20 +1,16 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
 from services.agent_service import run_chat_query
+from models.chat_models import ChatRequest, ChatResponse
 
 router = APIRouter()
 
-# 1. Define a request model
-class ChatRequest(BaseModel):
-    message: str
-    session_id: str | None = None
 
-@router.post("/chat")
-async def chat(request: ChatRequest): # Change this from 'message: str' to 'request: ChatRequest'
+@router.post("/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest):
     try:
-        # Pass the message from the JSON body to the service
-        answer = await run_chat_query(request.message, custom_session_id=request.session_id)
-        return {"response": answer}
+        # run_chat_query returns {"response": str, "citations": list}
+        result = await run_chat_query(request.message, custom_session_id=request.session_id)
+        return result
     except Exception as e:
-        print(f"Chat Error: {e}") # Log the error to your console
+        print(f"Chat Error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
