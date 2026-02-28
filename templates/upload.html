@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Upload Document</title>
+  </head>
+  <body>
+    <h2>Upload PDF to RAG Corpus</h2>
+
+    <form action="/api/v1/upload" method="post" enctype="multipart/form-data">
+      <input type="file" name="file" accept=".pdf" required />
+      <button type="submit">Upload</button>
+    </form>
+
+    <br />
+    <a href="/">Go to Chat</a>
+  </body>
+</html>
