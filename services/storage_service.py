@@ -1,12 +1,8 @@
 import os
 import shutil
 from pathlib import Path
-import vertexai
 from vertexai.preview import rag
-from app.config import settings
-
-# Initialize Vertex AI
-vertexai.init(project=settings.PROJECT_ID, location=settings.LOCATION)
+from app.config import settings  # vertexai.init() already called inside config
 
 UPLOAD_DIR = Path("temp_uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)

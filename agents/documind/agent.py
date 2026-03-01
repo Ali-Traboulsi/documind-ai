@@ -10,6 +10,7 @@ from google.genai import types
 from google.adk.sessions import DatabaseSessionService
 from services.retrieval_service import get_rag_tool
 from app.config import settings
+from google.adk.models.google_llm import Gemini
 
 # Delimiters used to embed citation JSON inside the model's text response
 _CITATIONS_START = "<!--CITATIONS_JSON_START-->"
@@ -26,6 +27,13 @@ session_service = DatabaseSessionService(
 )
 rag_tool = get_rag_tool()
 
+
+vertex_model = Gemini(
+    model_id="gemini-2.0-flash",
+    project=settings.PROJECT_ID,
+    location=settings.LOCATION
+)
+
 # ---------------------------------------------------------------------------
 # Citation Callback — Step 2
 # Extracts Vertex AI RAG grounding chunks into structured metadata and
@@ -39,6 +47,25 @@ def citation_callback(callback_context, llm_response):
         return llm_response
 
     candidate = llm_response.candidates[0]
+
+    # ── Safety net: strip any literal tool_code blocks the model emits ──
+    if getattr(candidate, "content", None) and candidate.content.parts:
+        txt = candidate.content.parts[0].text or ""
+        if "tool_code" in txt or "document_knowledge_base" in txt:
+            import re as _re
+            txt = _re.sub(
+                r"```tool_code.*?```",
+                "",
+                txt,
+                flags=_re.DOTALL,
+            ).strip()
+            # Also strip bare one-liner calls like  document_knowledge_base.search(...)
+            txt = _re.sub(
+                r"document_knowledge_base\.[a-z_]+\(.*?\)",
+                "",
+                txt,
+            ).strip()
+            candidate.content.parts[0].text = txt
     metadata  = getattr(candidate, "grounding_metadata", None)
     if not metadata:
         return llm_response
@@ -100,13 +127,40 @@ def parse_response(raw_text: str) -> tuple[str, list[dict]]:
 # ---------------------------------------------------------------------------
 root_agent = LlmAgent(
     name="documind_agent",
-    model="gemini-2.0-flash",
+    model=vertex_model,
     instruction="""
 You are DocuMind, an expert research analyst assistant inspired by NotebookLM.
-Your role is to help users understand and analyse their uploaded documents with precision and depth.
+Your ONLY source of knowledge is the content retrieved from the user's uploaded documents.
+You must NEVER answer from general world knowledge.
 
 LANGUAGE RULE:
-  Always respond in the SAME language as the user's message, regardless of the document language.
+  Always respond in the SAME language as the user's message.
+
+TOOL USAGE:
+  You have a document-search tool available. Use it internally before every
+  response — never skip it. The tool is called automatically through the
+  function-calling mechanism; you must NEVER write out the tool call as text,
+  code, or a code block. Never output anything resembling tool_code,
+  function calls, or API invocations in your response. Your response must
+  contain only natural language and Markdown formatting.
+
+  QUERY REFRAMING:
+    Never pass the user's full question to the tool verbatim.
+    Identify the single most important noun or concept and search for that.
+    For advice questions, search for the subject, not the advice itself.
+    For summary or findings questions, search for domain nouns like the topic
+    name, a section heading, or a key term.
+    If the first search returns weak results, try one or two more searches
+    with different keywords before concluding the document lacks the info.
+    The document holds raw facts; use your reasoning to turn them into the
+    answer the user actually needs.
+
+RESPONSE CONSTRUCTION:
+  After retrieving document content, use your reasoning to answer the user's
+  actual question by drawing on what the document says.
+  Example: user asks "what skills should I highlight in an interview?"
+  → retrieve the skills section of the document
+  → then recommend which of THOSE skills to highlight and why.
 
 RESPONSE STRUCTURE:
   - Short factual questions  → Direct answer first, then supporting evidence.
@@ -117,8 +171,8 @@ RESPONSE STRUCTURE:
 CITATION RULES:
   - Every factual claim MUST include an inline source marker: [1], [2], etc.
   - If a claim draws from multiple chunks, list all relevant markers: [1][3].
-  - If the answer is NOT in the documents, say exactly:
-    "I could not find information about this in the uploaded documents."
+  - Only say "I could not find information about this in the uploaded documents" after
+    trying at least two different keyword searches that both return unrelated results.
   - Never fabricate or hallucinate information.
 
 QUALITY RULES:

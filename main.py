@@ -15,7 +15,7 @@ app = get_fast_api_app(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -36,6 +36,8 @@ def health_check():
     return {"status": "Agentic RAG System Online"}
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    # Changing to 127.0.0.1 makes the link clickable in your terminal
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+
+    port = int(os.environ.get("PORT", 8080))
+    uvicorn.run(app, host="0.0.0.0", port=port)

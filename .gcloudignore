@@ -1,0 +1,8 @@
+venv
+.env
+node_modules
+.next
+__pycache__
+sessions.db
+.git
+my-ag-ui-app

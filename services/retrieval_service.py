@@ -5,12 +5,17 @@ from app.config import settings
 def get_rag_tool():
     return VertexAiRagRetrieval(
         name="document_knowledge_base",
-        description="Search through uploaded PDF documents to find specific details and facts.",
-        # FIX: Wrap the ID in a RagResource object inside a list
+        description=(
+            "Search the uploaded documents to find relevant content. "
+            "Use this for ANY user question — factual lookups, advice requests, "
+            "summaries, comparisons, how-to guidance, and follow-up questions. "
+            "Always search before answering, even if the question seems general. "
+            "Extract the core topic or theme from the question and search for it."
+        ),
         rag_resources=[
             rag.RagResource(
-                rag_corpus=settings.CORPUS_RESOURCE 
+                rag_corpus=settings.CORPUS_RESOURCE
             )
         ],
-        similarity_top_k=5
+        similarity_top_k=10
     )
